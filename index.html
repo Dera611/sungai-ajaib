@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Misteri Sungai Ajaib: Petualangan Wujud Zat</title>
+<style>
+:root{--ink:#0b3a4a;--a:#ffb02e;--g:#2bb673;--r:#e5484d}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:"Trebuchet MS",system-ui,sans-serif;color:var(--ink);overflow:hidden;background:#bfeaf5}
+.scr{position:fixed;inset:0;display:none;overflow:auto;padding:16px;background:linear-gradient(#7fd3ec,#e9fbff)}
+.scr.on{display:block}
+.box{max-width:620px;margin:auto;background:#fff;border-radius:18px;padding:18px;box-shadow:0 6px 0 #0b3a4a22}
+h1{font-size:25px;margin:.1em 0}h2{margin:.2em 0}
+input,select,button{font:inherit;padding:10px 12px;border-radius:10px;border:2px solid var(--ink);margin:4px 0}
+button{background:var(--a);cursor:pointer;font-weight:700}button.g{background:var(--g);color:#fff}button.x{background:#fff}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.chs div{border:2px solid #0b3a4a33;border-radius:12px;text-align:center;padding:6px 2px;cursor:pointer;font-size:12px}
+.chs div b{display:block;font-size:30px}.chs .sel{border-color:var(--ink);background:#fff3d6}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:5px;border-bottom:1px solid #0b3a4a22;text-align:left}
+#hud{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;padding:8px;pointer-events:none;font-weight:700}
+#hud>div{background:#ffffffd9;border-radius:12px;padding:6px 10px;font-size:13px}
+#lb{min-width:150px}
+#joy{position:fixed;left:18px;bottom:22px;width:120px;height:120px;border-radius:50%;background:#ffffff66;border:3px solid #fff;touch-action:none}
+#knob{position:absolute;left:40px;top:40px;width:40px;height:40px;border-radius:50%;background:#0b3a4acc}
+#qm{position:fixed;inset:0;background:#0b3a4acc;display:none;align-items:center;justify-content:center;padding:12px;z-index:9}
+#qm .box{width:100%;max-height:96vh;overflow:auto}
+.opt{display:block;width:100%;text-align:left;background:#fff}.opt.ok{background:var(--g);color:#fff}.opt.no{background:var(--r);color:#fff}
+#toast{position:fixed;top:60px;left:50%;transform:translateX(-50%);background:#fff;border-radius:12px;padding:8px 14px;font-weight:700;display:none;z-index:8}
+canvas{display:block}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+
+<div id="s-home" class="scr on"><div class="box">
+<h1>🌊 Misteri Sungai Ajaib</h1><p>Petualangan Wujud Zat · IPAS Kelas 4</p>
+<input id="code" placeholder="Kode ruangan" maxlength="5" style="text-transform:uppercase;width:100%">
+<div class="row"><button class="g" onclick="toChar()">Gabung sebagai siswa</button><button onclick="mkRoom()">Buat ruangan (guru)</button></div>
+<p id="cfgmsg" style="color:var(--r)"></p></div></div>
+
+<div id="s-char" class="scr"><div class="box"><h2>Pilih karakter</h2>
+<input id="nm" placeholder="Nama kamu" maxlength="14" style="width:100%">
+<div class="chs" id="chs"></div>
+<div class="row"><label>Warna <input type="color" id="col" value="#ff7a59"></label><label>Ukuran <input type="range" id="sz" min="0.8" max="1.3" step="0.1" value="1"></label></div>
+<button class="g" onclick="join()">Masuk ruangan</button> <button class="x" onclick="show('s-home')">Kembali</button><p id="jmsg" style="color:var(--r)"></p></div></div>
+
+<div id="s-lobby" class="scr"><div class="box"><h2>Ruang tunggu</h2><p>Kode: <b id="lc" style="font-size:28px"></b></p><div id="lp"></div><p>Menunggu guru memulai permainan…</p></div></div>
+
+<div id="s-teacher" class="scr"><div class="box" style="max-width:900px">
+<h2>Dashboard Guru</h2><p>Kode ruangan: <b id="tc" style="font-size:32px"></b> · <span id="tstate"></span></p>
+<div class="row"><label>Jumlah soal per siswa
+<select id="nq"><option>20</option><option selected>30</option><option>50</option><option>100</option><option value="0">Semua</option></select></label>
+<button class="g" onclick="setState('play')">▶ Mulai</button><button onclick="setState('end')">■ Akhiri</button><button class="x" onclick="csv()">⬇ Unduh CSV</button></div>
+<div style="overflow:auto"><table id="tt"></table></div></div></div>
+
+<div id="s-game" class="scr" style="padding:0;background:#7fd3ec">
+<div id="hud"><div id="info"></div><div id="lb"></div></div><div id="joy"><div id="knob"></div></div><div id="toast"></div></div>
+
+<div id="s-end" class="scr"><div class="box"><h2>🏆 Permainan selesai</h2><div id="fin"></div></div></div>
+
+<div id="qm"><div class="box"><b id="qk"></b><h2 id="qt"></h2><div id="qo"></div><p id="qe"></p><button id="qn" class="g" style="display:none">Lanjut</button></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+/* ========= 1. KONFIGURASI FIREBASE (ganti dengan milik Anda) ========= */
+const CFG={apiKey:"AIzaSyCnBEXWEjaYCsMnzt9KWSQhXtxqkdr3ox4",authDomain:"sungai-ajaib.firebaseapp.com",databaseURL:"https://sungai-ajaib-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"sungai-ajaib",appId:"1:821865188704:web:fd7f9369a4bf047764e205"};
+
+/* ========= 2. BANK SOAL (dibangkitkan dari data, semua unik) ========= */
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const pick=(a,n)=>shuf(a).slice(0,n),cap=s=>s[0].toUpperCase()+s.slice(1);
+const QS=[];let qid=0;
+const GRP={padat:"padat",cair:"cair",gas:"gas",mencair:"mencair-membeku",membeku:"mencair-membeku",menguap:"menguap-mengembun",mengembun:"menguap-mengembun",menyublim:"menyublim-mengkristal",mengkristal:"menyublim-mengkristal"};
+const add=(c,lv,q,ok,wr,ex)=>QS.push({id:qid++,cat:c,g:GRP[c],lv,q,ok,wr,ex});
+const ST={padat:"batu,kayu,buku,pensil,es batu,meja,sendok,koin,kunci,gunting,penghapus,sepatu".split(","),
+cair:"air,minyak goreng,susu,sirup,jus jeruk,air sabun,tinta,madu,bensin,air teh".split(","),
+gas:"oksigen,uap air,karbon dioksida,helium,gas elpiji,nitrogen,hidrogen,udara dalam balon,gas metana,uap knalpot".split(",")};
+const PR={mencair:["padat","cair"],membeku:["cair","padat"],menguap:["cair","gas"],mengembun:["gas","cair"],menyublim:["padat","gas"],mengkristal:["gas","padat"]};
+const PH={
+mencair:["es batu di gelas menjadi air","es krim meleleh di tangan","mentega meleleh di wajan panas","lilin meleleh dekat api","cokelat meleleh di terik matahari","salju meleleh saat musim semi","es di puncak gunung terkena sinar matahari","margarin meleleh di roti panggang","besi dilebur menjadi cairan di pabrik","es lilin meleleh di siang hari"],
+membeku:["air di freezer menjadi es batu","lilin cair mengeras di meja","cokelat leleh mengeras di kulkas","lava pijar mengeras menjadi batu","jus dalam cetakan menjadi es lilin","lelehan logam mengeras di cetakan","minyak kelapa cair menggumpal di tempat dingin","tetesan lilin cair menjadi padat","air danau menjadi es di musim dingin","mentega cair mengeras di kulkas"],
+menguap:["air mendidih di panci berkurang","pakaian basah menjadi kering saat dijemur","genangan air mengering di siang hari","air laut mengering di ladang garam","alkohol di kulit cepat hilang","air di wajan habis saat dipanaskan","rambut basah kering oleh pengering rambut","embun pagi hilang saat matahari naik","air di baskom habis setelah beberapa hari","lantai basah kering karena panas matahari"],
+mengembun:["tetes air di luar gelas es","embun di daun pada pagi hari","kaca jendela berembun","uap panci menetes di tutupnya","cermin kamar mandi berembun","uap air membentuk awan","kabut di pegunungan pagi hari","napas berembun di kaca","titik air di botol dingin","uap masakan menjadi tetes di langit-langit dapur"],
+menyublim:["kapur barus mengecil tanpa mencair","es kering berubah menjadi asap putih","kamper di lemari makin habis","pengharum ruangan padat makin kecil","pewangi toilet padat berkurang","naftalena di lemari hilang perlahan","iodium dipanaskan menjadi uap ungu","es kering di panggung hiburan","salju hilang tanpa mencair di udara kering","bola kamper mengecil di laci"],
+mengkristal:["bunga es di kaca jendela dingin","embun beku di rumput pagi hari","salju terbentuk di awan","kristal es di dinding freezer","bunga es di kaca mobil","bun upas di dataran tinggi Dieng","es di evaporator kulkas","embun beku di atap saat sangat dingin","kristal es di dedaunan pagi yang dingin","butir salju dari uap air di udara"]};
+const W=Object.keys(ST),PN=Object.keys(PR);
+W.forEach(w=>ST[w].forEach(x=>{
+ add(w,"mudah",`Apa wujud zat dari ${x}?`,cap(w),["Padat","Cair","Gas","Bukan zat apa pun"].filter(o=>o!=cap(w)),`${cap(x)} berwujud ${w}.`);
+ add(w,"sedang",`Manakah benda yang berwujud ${w}?`,x,pick(W.filter(v=>v!=w).flatMap(v=>ST[v]),3),`${cap(x)} berwujud ${w}.`)}));
+PN.forEach(p=>{const[A,B]=PR[p],o=PN.filter(v=>v!=p);
+ PH[p].forEach(h=>{
+  add(p,"sedang",`Peristiwa "${h}" termasuk peristiwa...`,p,pick(o,3),`${cap(h)}: zat ${A} berubah menjadi ${B}, disebut ${p}.`);
+  add(p,"sulit",`Manakah contoh peristiwa ${p}?`,h,pick(o.flatMap(v=>PH[v]),3),`${cap(h)} adalah contoh ${p} (${A} → ${B}).`)});
+ add(p,"mudah",`Perubahan wujud dari ${A} menjadi ${B} disebut...`,p,pick(o,3),`Zat ${A} yang berubah menjadi ${B} disebut ${p}.`)});
+
+/* ========= 3. DATA DUNIA ========= */
+const CH=[["Kancil","🦌"],["Bebek","🦆"],["Kodok","🐸"],["Kucing","🐱"],["Robot","🤖"],["Astronot","🧑‍🚀"],["Putri Duyung","🧜"],["Penyihir","🧙"],["Ikan","🐟"],["Pinguin","🐧"],["Naga","🐲"],["Peri","🧚"]];
+const ZN=[["Puncak Es",0xdff6ff],["Hulu Mata Air",0x9be0a8],["Dataran Panas",0xf2d189],["Hutan Kabut",0x7fc8a9],["Gua Kristal",0xc9b8ff]];
+const ITEMS=("es batu,salju,bongkahan es,stalaktit es,patung es,bunga es,kristal salju,es krim,gletser mini,balok es,"+
+"air jernih,botol air,ember,gayung,batu kali,ikan kecil,teratai,daun talas,kendi,sirup,"+
+"lilin,cokelat,mentega,pemanas,jemuran,panci,wajan,termometer,kompor,genangan,"+
+"embun,kaca berembun,kabut,awan mini,gelas dingin,tutup panci,daun basah,cermin,uap teh,jaring laba-laba,"+
+"kapur barus,es kering,kamper,garam kristal,gula batu,belerang,kristal ungu,pengharum,iodium,batu permata").split(",");
+const cxOf=i=>-80+40*i,zi=x=>Math.max(0,Math.min(4,Math.floor((x+100)/40)));
+const itPos=i=>{const z=Math.floor(i/10);return[cxOf(z)+((i*7)%17-8)*1.1,(i%2?1:-1)*(6+(i*11)%20)]};
+
+/* ========= 4. UTIL & AUDIO ========= */
+const $=id=>document.getElementById(id);
+const show=id=>{document.querySelectorAll(".scr").forEach(s=>s.classList.remove("on"));$(id).classList.add("on");scr=id};
+let AC,scr="s-home";
+const tone=(f,d=.15,t="sine")=>{try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type=t;o.frequency.value=f;g.gain.value=.08;o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}};
+const toast=(m)=>{const t=$("toast");t.textContent=m;t.style.display="block";clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display="none",2200)};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+/* ========= 5. FIREBASE & RUANGAN ========= */
+let db,code,myId,role,room={},joined=false,sel=0,st,queue=[];
+const ready=CFG.apiKey&&!CFG.apiKey.startsWith("ISI");
+if(ready){firebase.initializeApp(CFG);db=firebase.database()}else $("cfgmsg").textContent="Firebase belum diisi. Lihat PANDUAN: isi CFG di index.html.";
+const R=p=>db.ref("rooms/"+code+(p?"/"+p:""));
+const players=()=>Object.entries(room.players||{}).map(([id,p])=>({id,...p}));
+const ranked=()=>players().sort((a,b)=>(b.score||0)-(a.score||0));
+CH.forEach((c,i)=>{const d=document.createElement("div");d.innerHTML=`<b>${c[1]}</b>${c[0]}`;d.onclick=()=>{sel=i;[...$("chs").children].forEach((e,j)=>e.classList.toggle("sel",i==j))};if(!i)d.classList.add("sel");$("chs").appendChild(d)});
+
+function mkRoom(){if(!ready)return;code=Array.from({length:5},()=>"ABCDEFGHJKMNPQRSTUVWXYZ23456789"[Math.random()*31|0]).join("");role="teacher";
+ R().set({state:"lobby",n:30,created:Date.now()}).then(()=>{listen();$("tc").textContent=code;show("s-teacher")})}
+function toChar(){if(!ready)return;code=$("code").value.trim().toUpperCase();if(code.length<4)return $("cfgmsg").textContent="Masukkan kode ruangan.";
+ db.ref("rooms/"+code+"/state").once("value").then(s=>{if(!s.exists())return $("cfgmsg").textContent="Ruangan tidak ditemukan.";show("s-char")})}
+function join(){const name=$("nm").value.trim();if(!name)return $("jmsg").textContent="Isi nama dulu.";
+ myId="p"+Math.random().toString(36).slice(2,8);role="student";
+ const pl={name,ch:sel,color:$("col").value,size:+$("sz").value,score:0,correct:0,wrong:0,items:0,treasure:0,missions:0,cat:{},x:cxOf(0),z:14,on:true};
+ R("players").transaction(p=>{p=p||{};if(Object.values(p).filter(x=>x.on).length>=10)return;p[myId]=pl;return p},(e,ok)=>{
+  if(!ok)return $("jmsg").textContent="Ruangan penuh (maks 10 pemain).";
+  R("players/"+myId+"/on").onDisconnect().set(false);st=pl;listen();joined=true;$("lc").textContent=code;show("s-lobby")},false)}
+function listen(){R().on("value",s=>{room=s.val()||{};
+ if(role=="teacher")drawT();
+ else{$("lp").innerHTML=players().filter(p=>p.on).map(p=>`${CH[p.ch][1]} ${esc(p.name)}`).join(" · ");
+  if(room.state=="play"&&joined&&scr!="s-game"&&scr!="s-end")startGame();
+  if(room.state=="end"&&scr!="s-end"){closeQ();fin()}
+  if(scr=="s-game"){drawLB();syncOthers()}}})}
+const setState=s=>R().update({state:s,n:+$("nq").value});
+function tbl(){return `<tr><th>#</th><th>Nama</th><th>Skor</th><th>Benar</th><th>Salah</th><th>Benda</th><th>Harta</th><th>Misi</th></tr>`+
+ ranked().map((p,i)=>`<tr><td>${i+1}</td><td>${CH[p.ch][1]} ${esc(p.name)}${p.on?"":" (keluar)"}</td><td>${p.score||0}</td><td>${p.correct||0}</td><td>${p.wrong||0}</td><td>${p.items||0}</td><td>${p.treasure||0}</td><td>${p.missions||0}</td></tr>`).join("")}
+function drawT(){$("tstate").textContent="Status: "+({lobby:"menunggu",play:"berlangsung",end:"selesai"}[room.state]);$("tt").innerHTML=tbl()}
+function fin(){show("s-end");$("fin").innerHTML=`<table>${tbl()}</table>`}
+function csv(){const G=["padat","cair","gas","mencair-membeku","menguap-mengembun","menyublim-mengkristal"];
+ const h=["Peringkat","Nama","Skor","Benar","Salah","Akurasi%","Benda","Harta","Misi",...G.map(g=>"Benar/Total "+g)];
+ const rows=ranked().map((p,i)=>{const t=(p.correct||0)+(p.wrong||0);return[i+1,p.name,p.score||0,p.correct||0,p.wrong||0,t?Math.round(100*p.correct/t):0,p.items||0,p.treasure||0,p.missions||0,...G.map(g=>{const c=(p.cat||{})[g]||[0,0];return c[0]+"/"+(c[0]+c[1])})]});
+ const txt=[h,...rows].map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\n");
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+txt],{type:"text/csv"}));a.download="laporan-"+code+".csv";a.click()}
+
+/* ========= 6. SOAL ========= */
+let modal=false,cur=null;
+function nextQ(hard){if(hard){const k=queue.findIndex(q=>q.lv=="sulit");if(k>=0)return queue.splice(k,1)[0]}return queue.shift()}
+function ask(label,hard,done){const q=nextQ(hard);if(!q){toast("Soal habis! Selesai 🎉");return done(null)}
+ modal=true;cur=q;$("qm").style.display="flex";$("qk").textContent=label+" · "+q.g+" · "+q.lv;$("qt").textContent=q.q;$("qe").textContent="";$("qn").style.display="none";
+ $("qo").innerHTML="";shuf([q.ok,...q.wr]).forEach(o=>{const b=document.createElement("button");b.className="opt";b.textContent=o;b.onclick=()=>{
+  [...$("qo").children].forEach(x=>{x.disabled=true;if(x.textContent==q.ok)x.classList.add("ok")});const ok=o==q.ok;if(!ok)b.classList.add("no");
+  $("qe").textContent=(ok?"✅ Benar! ":"❌ Belum tepat. ")+q.ex;tone(ok?880:200,.25,ok?"sine":"sawtooth");
+  const c=st.cat[q.g]||[0,0];c[ok?0:1]++;st.cat[q.g]=c;st[ok?"correct":"wrong"]++;
+  $("qn").style.display="inline-block";$("qn").onclick=()=>{closeQ();done(ok)}};$("qo").appendChild(b)})}
+function closeQ(){modal=false;$("qm").style.display="none"}
+
+/* ========= 7. DUNIA 3D ========= */
+let scene,cam,ren,clock,mine,others={},objs=[],tre=[],px,pz,ry=0,lastSend=0,tt=0,got=new Set(),zc=[0,0,0,0,0],river,K={},J={x:0,y:0},started=false;
+function avatar(p){const g=new THREE.Group(),m=new THREE.MeshLambertMaterial({color:p.color});
+ const b=new THREE.Mesh(new THREE.CylinderGeometry(.5,.6,1.2,12),m);b.position.y=.6;const h=new THREE.Mesh(new THREE.SphereGeometry(.5,12,12),new THREE.MeshLambertMaterial({color:0xffe0bd}));h.position.y=1.6;g.add(b,h);
+ const c=document.createElement("canvas");c.width=256;c.height=64;const x=c.getContext("2d");x.font="bold 30px sans-serif";x.textAlign="center";x.fillStyle="#fff";x.strokeStyle="#0b3a4a";x.lineWidth=6;
+ const t=CH[p.ch][1]+" "+p.name;x.strokeText(t,128,42);x.fillText(t,128,42);const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c)}));s.scale.set(4,1,1);s.position.y=2.8;g.add(s);g.scale.setScalar(p.size||1);return g}
+function build(){scene=new THREE.Scene();scene.background=new THREE.Color(0x9fdcf0);scene.fog=new THREE.Fog(0x9fdcf0,30,90);
+ scene.add(new THREE.HemisphereLight(0xffffff,0x6b8e6b,1));const sun=new THREE.DirectionalLight(0xffffff,.6);sun.position.set(10,20,10);scene.add(sun);
+ cam=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.1,200);ren=new THREE.WebGLRenderer({antialias:true});ren.setSize(innerWidth,innerHeight);$("s-game").prepend(ren.domElement);clock=new THREE.Clock();
+ ZN.forEach((z,i)=>{const g=new THREE.Mesh(new THREE.PlaneGeometry(40,60),new THREE.MeshLambertMaterial({color:z[1]}));g.rotation.x=-Math.PI/2;g.position.x=cxOf(i);scene.add(g);
+  const br=new THREE.Mesh(new THREE.BoxGeometry(4,.3,8.4),new THREE.MeshLambertMaterial({color:0x8b5a2b}));br.position.set(cxOf(i),.2,0);scene.add(br)});
+ river=new THREE.Mesh(new THREE.PlaneGeometry(200,8),new THREE.MeshLambertMaterial({color:0x2a9df4,transparent:true,opacity:.85}));river.rotation.x=-Math.PI/2;river.position.y=.05;scene.add(river);
+ ITEMS.forEach((n,i)=>{const[x,z]=itPos(i);const gm=[new THREE.SphereGeometry(.6,10,10),new THREE.BoxGeometry(1,1,1),new THREE.ConeGeometry(.6,1.2,8)][i%3];
+  const m=new THREE.Mesh(gm,new THREE.MeshLambertMaterial({color:new THREE.Color().setHSL((i*.137)%1,.7,.55)}));m.position.set(x,1,z);m.userData={i,n,t:0};scene.add(m);objs.push(m)});
+ for(let i=0;i<5;i++){const m=new THREE.Mesh(new THREE.OctahedronGeometry(.8),new THREE.MeshLambertMaterial({color:0xffd23f,emissive:0x886600}));m.position.set(cxOf(i)+3+i,1,-22+i*2);m.visible=false;m.userData={i};scene.add(m);tre.push(m)}
+ mine=avatar(st);scene.add(mine);addEventListener("resize",()=>{ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()});
+ addEventListener("keydown",e=>K[e.key.toLowerCase()]=1);addEventListener("keyup",e=>K[e.key.toLowerCase()]=0);
+ const jy=$("joy"),kn=$("knob");const mv=e=>{const r=jy.getBoundingClientRect();let x=(e.clientX-r.left-60)/50,y=(e.clientY-r.top-60)/50;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}J.x=x;J.y=y;kn.style.left=40+x*40+"px";kn.style.top=40+y*40+"px"};
+ jy.onpointerdown=e=>{jy.setPointerCapture(e.pointerId);mv(e);jy.onpointermove=mv};jy.onpointerup=()=>{jy.onpointermove=null;J.x=J.y=0;kn.style.left=kn.style.top="40px"}}
+function syncOthers(){players().forEach(p=>{if(p.id==myId)return;let o=others[p.id];if(!o){o=others[p.id]=avatar(p);o.position.set(p.x,0,p.z);scene.add(o)}o.userData.t=[p.x,p.z];o.visible=!!p.on})}
+function startGame(){show("s-game");if(!started){started=true;px=cxOf(0);pz=14;queue=shuf(QS);const n=+room.n;if(n>0)queue=queue.slice(0,n);build();loop()}syncOthers();drawLB()}
+function drawLB(){const r=ranked();$("lb").innerHTML="<b>🏅 Peringkat</b>"+r.slice(0,6).map((p,i)=>`<div>${i+1}. ${esc(p.name)} — ${p.score||0}${p.id==myId?" ◀":""}</div>`).join("");
+ $("info").innerHTML=`${ZN[zi(px)][0]}<br>⭐ ${st.score} · ✔ ${st.correct} · 🎒 ${st.items}/50 · 💎 ${st.treasure}/5 · 🎯 ${st.missions}/5`}
+function push(){R("players/"+myId).update({score:st.score,correct:st.correct,wrong:st.wrong,items:st.items,treasure:st.treasure,missions:st.missions,cat:st.cat,x:+px.toFixed(2),z:+pz.toFixed(2)})}
+function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.05);tt+=dt;
+ if(!modal&&room.state=="play"){let dx=(K.d||K.arrowright?1:0)-(K.a||K.arrowleft?1:0)+J.x,dz=(K.s||K.arrowdown?1:0)-(K.w||K.arrowup?1:0)+J.y;const l=Math.hypot(dx,dz);if(l>1){dx/=l;dz/=l}
+  px+=dx*6*dt;pz+=dz*6*dt;if(Math.abs(pz)<4&&Math.abs(px-cxOf(zi(px)))>2.2){px+=2.5*dt;if(l>.1&&!loop.w){loop.w=1;toast("Arus sungai! Pakai jembatan 🌉");setTimeout(()=>loop.w=0,4000)}}
+  px=Math.max(-98,Math.min(98,px));pz=Math.max(-28,Math.min(28,pz));if(l>.1)ry=Math.atan2(dx,dz);
+  objs.forEach(o=>{const d=Math.hypot(o.position.x-px,o.position.z-pz);if(o.visible&&d<1.7&&tt>o.userData.t)hit(o)});
+  tre.forEach(o=>{const d=Math.hypot(o.position.x-px,o.position.z-pz);o.visible=!got.has("t"+o.userData.i)&&d<7;if(o.visible&&d<1.8)treas(o)})}
+ mine.position.set(px,0,pz);mine.rotation.y=ry;cam.position.set(px,10,pz+13);cam.lookAt(px,0,pz);
+ objs.forEach(o=>{o.position.y=1+Math.sin(tt*2+o.userData.i)*.2;o.rotation.y+=dt});tre.forEach(o=>o.rotation.y+=dt*2);
+ river.material.color.setHSL(.57,.9,.5+Math.sin(tt*2)*.04);
+ for(const id in others){const o=others[id],t=o.userData.t;if(t){o.position.x+=(t[0]-o.position.x)*.2;o.position.z+=(t[1]-o.position.z)*.2}}
+ if(room.state=="play"&&tt-lastSend>.15){lastSend=tt;push()}
+ ren.render(scene,cam)}
+function hit(o){tone(520,.1);o.visible=false;const z=Math.floor(o.userData.i/10);
+ ask("Benda: "+o.userData.n,false,ok=>{if(ok){got.add(o.userData.i);st.score+=10;st.items++;zc[z]++;tone(660,.2);
+   if(zc[z]==6){st.missions++;st.score+=20;toast("🎯 Misi "+ZN[z][0]+" selesai! +20")}}else{o.userData.t=tt+8;o.visible=true}
+  push();drawLB();if(ok===null)o.visible=false})}
+function treas(o){got.add("t"+o.userData.i);o.visible=false;tone(990,.3);
+ ask("💎 Harta karun "+ZN[o.userData.i][0],true,ok=>{if(ok){st.score+=50;st.treasure++;toast("💎 Harta ditemukan! +50")}else got.delete("t"+o.userData.i);push();drawLB()})}
+</script></body></html>
